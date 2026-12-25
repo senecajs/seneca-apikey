@@ -1,32 +1,22 @@
-module.exports = function (seneca, util) {
-  var Joi = util.Joi
+// NOTE: the parameters are not described here. Seneca reads their rules from
+// the message definitions in apikey.js, and so does @seneca/doc.
 
-  return {
-    messages: {
-      generate_key: {
-        desc: 'Generate a new API key.',
-        reply_desc: {
-          ok: '`true` if successful',
-          key: 'key string',
-        },
-        validate: {
-          owner: Joi.string().required(),
-          scope: Joi.string().default('default'),
-        },
+module.exports = {
+  messages: {
+    generate_key: {
+      desc: 'Generate a new API key.',
+      reply_desc: {
+        ok: '`true` if successful',
+        key: 'key string',
       },
+    },
 
-      verify_key: {
-        desc: 'Verify an API key.',
-        reply_desc: {
-          ok: '`true` if verified',
-          why: 'explanation code',
-        },
-        validate: {
-          owner: Joi.string().required(),
-          scope: Joi.string().default('default'),
-          key: Joi.string().required(),
-        },
+    verify_key: {
+      desc: 'Verify an API key.',
+      reply_desc: {
+        ok: '`true` if verified',
+        why: 'explanation code',
       },
-    }
-  }
+    },
+  },
 }

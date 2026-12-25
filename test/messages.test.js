@@ -1,18 +1,13 @@
-/* Copyright (c) 2020 Richard Rodger and other contributors, MIT License */
+/* Copyright (c) 2020-2026 Richard Rodger and other contributors, MIT License */
 'use strict'
 
-const Code = require('@hapi/code')
-const Lab = require('@hapi/lab')
-const Joi = require('@hapi/joi')
-const expect = Code.expect
-const lab = (exports.lab = Lab.script())
+const { test } = require('node:test')
+
+const SenecaMsgTest = require('seneca-msg-test')
 
 const Shared = require('./shared')
 
-const SenecaMsgTest = require('seneca-msg-test')
-const Seneca = require('seneca')
-
-lab.test('messages', { timeout: 5555 }, async () => {
+test('messages', async () => {
   var seneca = Shared.make_seneca()
 
   var run = SenecaMsgTest(seneca, {
@@ -22,15 +17,6 @@ lab.test('messages', { timeout: 5555 }, async () => {
 
     // NOTE: order is significant
     calls: [].concat(require('./generate_key.calls.js')),
-    /*
-      .concat(require('./password.calls.js'))
-      .concat(require('./adjust.calls.js'))
-      .concat(require('./verify.calls.js'))
-      .concat(require('./login.calls.js'))
-      .concat(require('./logout.calls.js'))
-      .concat(require('./change.calls.js'))
-      .concat(require('./final.calls.js'))
-*/
   })
 
   // TODO seneca-msg-test should handle this

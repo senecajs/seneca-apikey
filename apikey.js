@@ -1,4 +1,4 @@
-/* Copyright (c) 2020 Richard Rodger and other contributors, MIT License. */
+/* Copyright (c) 2020-2026 Richard Rodger and other contributors, MIT License. */
 'use strict'
 
 const Assert = require('assert')
@@ -34,13 +34,31 @@ function apikey(options) {
   var seneca = this
   var ctx = intern.make_ctx({}, options)
 
+  var { Required, Skip } = seneca.valid
+
   // TODO: generate owner id from db id
   // TODO: publish keys, accept keys
 
+  // Seneca checks each message against these rules, and rejects it with
+  // `act_invalid_msg`. Properties that are not named here are allowed.
+  // NOTE: `scope` has no default. A missing scope is part of the hash of the
+  // key, so a default would stop existing keys from verifying.
   seneca
     .fix('sys:apikey')
-    .message('generate:key', intern.make_msg('generate_key', ctx))
-    .message('verify:key', intern.make_msg('verify_key', ctx))
+    .message(
+      'generate:key',
+      { owner: Required(String), scope: Skip(String) },
+      intern.make_msg('generate_key', ctx)
+    )
+    .message(
+      'verify:key',
+      {
+        owner: Required(String),
+        scope: Skip(String),
+        key: Required(String),
+      },
+      intern.make_msg('verify_key', ctx)
+    )
 }
 
 function make_intern() {
@@ -107,7 +125,7 @@ function make_intern() {
       })
 
       var out = {
-        ok: hash === spec.pass,
+        ok: intern.equal_hash(hash, spec.pass),
       }
 
       out.why = out.ok ? void 0 : 'no-match'
@@ -116,6 +134,25 @@ function make_intern() {
       out.tn_vfy = dur[0] * 1e9 + dur[1]
 
       return out
+    },
+
+    // Constant time for hashes of the same length.
+    equal_hash: function (a, b) {
+      var abuf = Buffer.from(String(a), 'utf8')
+      var bbuf = Buffer.from(String(b), 'utf8')
+      return abuf.length === bbuf.length && Crypto.timingSafeEqual(abuf, bbuf)
+    },
+
+    // Split a key into tag and core. The core of a generated key has URL-safe
+    // base64 characters only. Other text in it is not a part of any key, and
+    // a '~' would move the border between core and scope in `make_key_src`.
+    parse_key: function (key) {
+      var [tag, core] = key.split('.')
+      return {
+        tag,
+        core,
+        valid: key === tag + '.' + core && /^[A-Za-z0-9_-]+$/.test(core),
+      }
     },
 
     runhash: function (spec) {
