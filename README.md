@@ -6,7 +6,6 @@
 [![npm version](https://img.shields.io/npm/v/@seneca/apikey.svg)](https://npmjs.com/package/@seneca/apikey)
 [![build](https://github.com/senecajs/seneca-apikey/actions/workflows/build.yml/badge.svg)](https://github.com/senecajs/seneca-apikey/actions/workflows/build.yml)
 [![Known Vulnerabilities](https://snyk.io/test/github/senecajs/seneca-apikey/badge.svg)](https://snyk.io/test/github/senecajs/seneca-apikey)
-[![Coverage Status](https://coveralls.io/repos/github/senecajs/seneca-apikey/badge.svg?branch=master)](https://coveralls.io/github/senecajs/seneca-apikey?branch=master)
 [![Maintainability](https://api.codeclimate.com/v1/badges/79f285a2bfb61305af0f/maintainability)](https://codeclimate.com/github/senecajs/seneca-apikey/maintainability)
 [![DeepScan grade](https://deepscan.io/api/teams/5016/projects/11602/branches/173763/badge/grade.svg)](https://deepscan.io/dashboard#view=project&tid=5016&pid=11602&bid=173763)
 
@@ -16,23 +15,50 @@
 ## Install
 
 ```sh
-npm install seneca
-npm install seneca-promisify // dependency
-npm install seneca-entity // dependency
-npm install @seneca/user // dependency
-npm install @seneca/apikey
+npm install seneca@^4 @seneca/entity @seneca/apikey
 ```
+
+Version 0.2 needs Seneca 4 and Node.js 24 or later. It stores the keys
+with the [@seneca/entity](https://www.npmjs.com/package/@seneca/entity)
+plugin, version 29 or later.
+
 ## Quick Example
 
-Register an apikey and then create an automatic login for testing.
+Generate an API key for an owner, and then verify it:
 
 ```js
 const Seneca = require('seneca')
 
-var seneca = Seneca().use('promisify').use('entity').use('apikey')
+async function main() {
+  const seneca = Seneca().use('@seneca/entity').use('@seneca/apikey')
+  await seneca.ready()
 
-// TODO: complete quick example
+  const { key } = await seneca.post('sys:apikey,generate:key', {
+    owner: 'alice',
+    scope: 'read',
+  })
+  console.log(key) // give this to the owner, only a hash of it is stored
+
+  const good = await seneca.post('sys:apikey,verify:key', {
+    owner: 'alice',
+    scope: 'read',
+    key,
+  })
+  console.log(good) // { ok: true }
+
+  const bad = await seneca.post('sys:apikey,verify:key', {
+    owner: 'alice',
+    scope: 'write',
+    key,
+  })
+  console.log(bad) // { ok: false, why: 'no-match' }
+
+  await seneca.close()
+}
+
+main()
 ```
+
 ## More Examples
 
 Because Seneca treats messages as first-class citizens, 90% of unit
@@ -57,8 +83,7 @@ detailed usage examples:
 Set plugin options when loading with:
 
 ```js
-seneca.use('apikey', { name: value, ... })
-
+seneca.use('@seneca/apikey', { name: value, ... })
 ```
 <small>Note: <code>foo.bar</code> in the list above means
 <code>{ foo: { bar: ... } }</code></small>
@@ -84,8 +109,8 @@ Generate a new API key.
 
 ##### Parameters
 
-- _owner_ : string <i><small>"&nbsp;"</small></i>
-- _scope_ : string <i><small>"default"</small></i>
+- _owner_ : string (required)
+- _scope_ : string (optional)
 
 ##### Replies With
 
@@ -103,9 +128,9 @@ Verify an API key.
 
 ##### Parameters
 
-- _owner_ : string <i><small>"&nbsp;"</small></i>
-- _scope_ : string <i><small>"default"</small></i>
-- _key_ : string <i><small>"&nbsp;"</small></i>
+- _owner_ : string (required)
+- _scope_ : string (optional)
+- _key_ : string (required)
 
 ##### Replies With
 
@@ -118,6 +143,14 @@ Verify an API key.
 ---
 
 <!--END:action-desc-->
+
+The owner and the scope are part of the hash of a key. Verify a key with the
+same `owner` and `scope` that it was generated with. There is no default
+scope: a key that was generated without a scope verifies only without one.
+
+The values of `why` are `not-found`, when the owner has no key with this tag,
+and `no-match`, when the key or the scope is wrong. A message without a valid
+`owner` or `key` is rejected with the error code `act_invalid_msg`.
 
 ## Motivation
 
